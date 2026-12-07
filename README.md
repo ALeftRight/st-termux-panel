@@ -1,6 +1,6 @@
 # 📱 SillyTavern Termux 一键管理面板部署教程
 
-本教程将指导你如何在 Android 手机的 Termux 环境中，一键部署并使用由 [ALeftRight](https://github.com/ALeftRight) 开发的 SillyTavern 管理面板。
+本教程将指导你如何在 Android 手机的 Termux 环境中，一键部署并使用由 [ALeftRight](https://github.com/ALeftRight) 开发的 SillyTavern 管理面板（实则是deepseek）。
 
 通过此面板，你可以轻松完成环境的安装、SillyTavern 的启动/停止/更新/卸载，以及图形化修改配置文件（如局域网访问、自动打开浏览器等）。
 
