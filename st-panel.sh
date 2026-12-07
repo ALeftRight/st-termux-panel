@@ -8,25 +8,34 @@ ST_CONFIG="$ST_DIR/config.yaml"
 
 NETWORK_MODE="overseas"
 
-# 检查配置文件状态的辅助函数 (已修复缩进和注释干扰)
+# 检查配置文件状态的辅助函数 (修复 BrowserLaunch 嵌套读取)
 get_config_status() {
     if [ ! -d "$ST_DIR" ]; then
-        AUTO_RUN="未安装"
+        BROWSER_RUN="未安装"
         LISTEN="未安装"
         return
     fi
 
     if [ ! -f "$ST_CONFIG" ]; then
-        AUTO_RUN="默认"
+        BROWSER_RUN="默认"
         LISTEN="默认"
         return
     fi
 
-    # 使用 awk 匹配：忽略行首空格，忽略冒号后的空格，忽略行尾注释
-    AUTO_RUN=$(awk -F':' '/^[[:space:]]*autorun:/ {gsub(/[ \t]/,"",$2); split($2,a,"#"); print a[1]; exit}' "$ST_CONFIG")
+    # 读取嵌套在 browserLaunch 下的 enabled 状态
+    # 逻辑：找到 ^browserLaunch: 后，flag=1；遇到下一个顶格字母开头的行，flag=0；在 flag=1 期间寻找 enabled:
+    BROWSER_RUN=$(awk '
+        /^browserLaunch:/ { in_block=1; next }
+        /^[a-zA-Z]/ { in_block=0 }
+        in_block && /^[[:space:]]*enabled:/ {
+            gsub(/[ \t]/,"",$2); split($2,a,"#"); print a[1]; exit
+        }
+    ' "$ST_CONFIG")
+
+    # 读取顶层的 listen 状态
     LISTEN=$(awk -F':' '/^[[:space:]]*listen:/ {gsub(/[ \t]/,"",$2); split($2,a,"#"); print a[1]; exit}' "$ST_CONFIG")
     
-    [ -z "$AUTO_RUN" ] && AUTO_RUN="false"
+    [ -z "$BROWSER_RUN" ] && BROWSER_RUN="false"
     [ -z "$LISTEN" ] && LISTEN="false"
 }
 
@@ -44,7 +53,7 @@ while true; do
     else
         echo " 运行状态: [ 已停止 ]"
     fi
-    echo " 自动浏览器: [ $AUTO_RUN ] | 局域网访问: [ $LISTEN ]"
+    echo " 自动浏览器: [ $BROWSER_RUN ] | 局域网访问: [ $LISTEN ]"
     
     if [ "$NETWORK_MODE" = "cn" ]; then
         echo " 网络环境: [ 国内加速 ]"
@@ -171,16 +180,15 @@ while true; do
                 echo "======================================"
                 echo "      ⚙️ 配置文件管理 (config.yaml)"
                 echo "======================================"
-                echo " 当前状态: 自动浏览器[ $AUTO_RUN ] | 局域网[ $LISTEN ]"
+                echo " 当前状态: 自动浏览器[ $BROWSER_RUN ] | 局域网[ $LISTEN ]"
                 echo "--------------------------------------"
                 echo " 1. 使用 nano 手动编辑 (高级)"
-                echo " 2. 切换 自动打开浏览器 (autorun)"
+                echo " 2. 切换 自动打开浏览器 (browserLaunch.enabled)"
                 echo " 3. 切换 局域网访问 (listen)"
                 echo " 0. 返回主菜单"
                 echo "======================================"
                 read -p " 请输入选项 [0-3]: " config_choice
 
-                # 修复: 如果找不到配置文件，自动从默认模板生成
                 if [ ! -f "$ST_CONFIG" ]; then
                     if [ -f "$ST_DIR/default/config.yaml" ]; then
                         echo "检测到根目录缺少 config.yaml，正在从默认模板生成..."
@@ -199,12 +207,12 @@ while true; do
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     2)
-                        # 修复: 使用更精准的替换，允许行首有空格
-                        if [ "$AUTO_RUN" = "true" ]; then
-                            sed -i 's/^[[:space:]]*autorun:.*/autorun: false/' "$ST_CONFIG"
+                        # 使用 sed 范围替换：在 browserLaunch: 到下一个顶格行之间，替换 enabled 的值
+                        if [ "$BROWSER_RUN" = "true" ]; then
+                            sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: false/ }' "$ST_CONFIG"
                             echo "已关闭自动打开浏览器。"
                         else
-                            sed -i 's/^[[:space:]]*autorun:.*/autorun: true/' "$ST_CONFIG"
+                            sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: true/ }' "$ST_CONFIG"
                             echo "已开启自动打开浏览器。"
                         fi
                         sleep 1
@@ -215,7 +223,6 @@ while true; do
                             echo "已关闭局域网访问。"
                         else
                             sed -i 's/^[[:space:]]*listen:.*/listen: true/' "$ST_CONFIG"
-                            # 确保 IPv4 也被修改
                             sed -i 's/^[[:space:]]*ipv4:.*/  ipv4: 0.0.0.0/' "$ST_CONFIG"
                             echo "已开启局域网访问 (监听 0.0.0.0)。"
                         fi
