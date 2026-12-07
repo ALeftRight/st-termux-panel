@@ -1,9 +1,3 @@
-这份教程为你量身定制，适合发布在你的 GitHub 仓库的 `README.md` 中，或者写成博客分享给其他人。
-
-（关于邮箱的补充：Git 提交记录里的邮箱是公开的，但**别人在拉取和运行你的代码时，完全不需要你的邮箱**。只有别人想和你一起开发、配置本地 Git 身份时才会用到自己的邮箱。所以放心，你的邮箱不会影响到使用者。）
-
----
-
 # 📱 SillyTavern Termux 一键管理面板部署教程
 
 本教程将指导你如何在 Android 手机的 Termux 环境中，一键部署并使用由 [ALeftRight](https://github.com/ALeftRight) 开发的 SillyTavern 管理面板。
