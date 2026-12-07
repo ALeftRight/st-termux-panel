@@ -7,7 +7,7 @@
 ## 📋 前置准备
 
 1. **安装 Termux**：**请勿从 Google Play 商店下载！** 推荐从 [F-Droid](https://f-droid.org/packages/com.termux/) 或 [GitHub Releases](https://github.com/termux/termux-app/releases) 下载最新版。
-2. **网络环境**：本面板未加入国内镜像，请确保手机能够正常访问 GitHub（对于国内网络环境，可能需要自备加速器或代理）。
+2. **网络环境**：本面板未加入国内镜像，全部使用海外源！！！请确保手机能够正常访问 GitHub（对于国内网络环境，可能需要自备加速器或代理）。
 
 ---
 
@@ -104,6 +104,6 @@ Android 系统为了省电，经常会无情地杀掉后台运行的 Node.js 进
 
 ---
 *项目开源地址：[ALeftRight/st-termux-panel](https://github.com/ALeftRight/st-termux-panel)*
-*如果在使用中遇到问题，欢迎提交 Issue。*
+*如果在使用中遇到问题，欢迎提交 Issue。（并不会看）*
 
 （AI太好用了你们知道吗）<img width="131" height="131" alt="image" src="https://github.com/user-attachments/assets/e347335d-5727-4cce-901f-d01548c86855" />
