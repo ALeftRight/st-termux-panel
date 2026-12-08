@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # ===================================================
-# SillyTavern Termux 管理面板 (网络切换 & 状态修复版)
+# SillyTavern Termux 管理面板 (测试config是否被更新覆盖)
 # ===================================================
 
 ST_DIR="$HOME/SillyTavern"
