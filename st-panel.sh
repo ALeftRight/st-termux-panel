@@ -208,42 +208,42 @@ while true; do
                         fi
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
-                    2)
+                     2)
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         if [ ! -d "$ST_DIR/data" ]; then echo "找不到酒馆数据！"; sleep 1; continue; fi
                         
-                        # === 核心修复：自动配置 Git 全局身份 ===
                         git config --global user.name "Termux ST Bot" >/dev/null 2>&1
                         git config --global user.email "termux-bot@localhost" >/dev/null 2>&1
-                        # =======================================
-
-                        REPO_URL=$(cat "$SYNC_URL_FILE")
-                        if [ ! -d "$SYNC_DIR" ]; then
-                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "克隆失败。"; read -n 1 -s -r -p ""; continue; }
-                        else
-                            cd "$SYNC_DIR" && git pull || { echo "拉取失败。"; read -n 1 -s -r -p ""; continue; }
-                        fi
                         
+                        REPO_URL=$(cat "$SYNC_URL_FILE")
+                        
+                        # 采用更稳妥的 init + remote add 方式
+                        if [ ! -d "$SYNC_DIR/.git" ]; then
+                            mkdir -p "$SYNC_DIR"
+                            cd "$SYNC_DIR"
+                            git init >/dev/null
+                            git branch -M main
+                            git remote add origin "$REPO_URL"
+                        else
+                            cd "$SYNC_DIR"
+                            git remote set-url origin "$REPO_URL"
+                            # 尝试拉取远端更新，如果远端是空的会报错，我们忽略它
+                            git pull origin main --rebase >/dev/null 2>&1 || true
+                        fi
+
+                        echo "正在准备同步数据..."
                         rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml"
                         cp -r "$ST_DIR/data" "$SYNC_DIR/data"
                         [ -f "$ST_CONFIG" ] && cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
                         
-                        # 强制生成 .gitignore
                         echo -e "*\n!data/\n!config.yaml\n!data/**" > "$SYNC_DIR/.gitignore"
                         
-                        cd "$SYNC_DIR"
-                        # 确保在 main 分支
-                        git checkout -B main >/dev/null 2>&1
                         git add -A
-                        
-                        # 只有当有改动时才提交
                         if ! git diff-index --quiet HEAD --; then
                             git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
-                        else
-                            echo "没有新的数据更改需要备份。"
                         fi
                         
-                        # 强制推送到 main 分支
+                        # 强制推送
                         git push -u origin main && echo "✅ 数据已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
@@ -251,17 +251,16 @@ while true; do
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         REPO_URL=$(cat "$SYNC_URL_FILE")
                         
-                        echo "正在拉取云端数据..."
-                        if [ ! -d "$SYNC_DIR" ]; then
-                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "克隆失败。"; read -n 1 -s -r -p ""; continue; }
+                        if [ ! -d "$SYNC_DIR/.git" ]; then
+                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "❌ 克隆失败，云端仓库可能还是空的，请先尝试【上传数据】。"; read -n 1 -s -r -p ""; continue; }
                         else
-                            cd "$SYNC_DIR" && git pull
+                            cd "$SYNC_DIR"
+                            git pull origin main --rebase || { echo "❌ 拉取失败，云端仓库可能没有数据。"; read -n 1 -s -r -p ""; continue; }
                         fi
-
+                        
                         if [ -d "$SYNC_DIR/data" ]; then
                             read -p "⚠️ 警告：这会覆盖手机上当前的所有聊天和角色卡！输入 yes 确认: " confirm
                             if [ "$confirm" = "yes" ]; then
-                                echo "正在恢复数据..."
                                 pkill -f "node.*server.js" 2>/dev/null
                                 rm -rf "$ST_DIR/data"
                                 cp -r "$SYNC_DIR/data" "$ST_DIR/data"
@@ -271,7 +270,7 @@ while true; do
                                 echo "操作已取消。"
                             fi
                         else
-                            echo "❌ 云端仓库没有找到 data 文件夹。"
+                            echo "❌ 云端仓库没有找到 data 文件夹。请先上传一次数据。"
                         fi
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
