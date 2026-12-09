@@ -274,7 +274,7 @@ while true; do
                             git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')" || echo "没有新的更改需要提交"
                         fi
                         
-                        git push -u origin main && echo "✅ 数据及配置已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
+                        git push -f -u origin main && echo "✅ 数据及配置已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     3)
