@@ -1,16 +1,18 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # ===================================================
-# SillyTavern Termux 管理面板 (测试推送功能)
+# SillyTavern Termux 管理面板 (终极完全体 v3.0)
 # ===================================================
 
 ST_DIR="$HOME/SillyTavern"
 ST_CONFIG="$ST_DIR/config.yaml"
 SYNC_DIR="$HOME/.st_git_sync"
 SYNC_URL_FILE="$HOME/.st_sync_url"
+# 获取当前脚本所在绝对路径，用于面板自更新
+PANEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 NETWORK_MODE="overseas"
 
-# 检查配置文件状态
+# 检查配置文件状态的辅助函数
 get_config_status() {
     if [ ! -d "$ST_DIR" ]; then
         BROWSER_RUN="未安装"; LISTEN="未安装"; return
@@ -40,7 +42,6 @@ while true; do
     echo " 自动浏览器: [ $BROWSER_RUN ] | 局域网访问: [ $LISTEN ]"
     [ "$NETWORK_MODE" = "cn" ] && echo " 网络环境: [ 国内加速 ]" || echo " 网络环境: [ 海外默认 ]"
     
-    # 显示云同步绑定状态
     if [ -f "$SYNC_URL_FILE" ]; then
         echo " 云同步: [ 已绑定 ]"
     else
@@ -57,9 +58,11 @@ while true; do
     echo " 8. ⚙️ 配置文件管理 (config.yaml)"
     echo " 9. 🌐 切换网络环境"
     echo " 10. ☁️ Git 云同步 (备份/恢复数据)"
+    echo " 11. 🔍 检查环境与版本状态"
+    echo " 12. 🔄 更新管理面板 (自身)"
     echo " 0. 退出面板"
     echo "======================================"
-    read -p " 请输入选项 [0-10]: " choice
+    read -p " 请输入选项 [0-12]: " choice
 
     case $choice in
         1)
@@ -179,7 +182,6 @@ while true; do
             [ "$net_choice" = "2" ] && NETWORK_MODE="cn"
             ;;
         10)
-            # ----------------- Git 云同步子菜单 -----------------
             while true; do
                 clear
                 echo "======================================"
@@ -208,7 +210,7 @@ while true; do
                         fi
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
-                     2)
+                    2)
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         if [ ! -d "$ST_DIR/data" ]; then echo "找不到酒馆数据！"; sleep 1; continue; fi
                         
@@ -216,8 +218,6 @@ while true; do
                         git config --global user.email "termux-bot@localhost" >/dev/null 2>&1
                         
                         REPO_URL=$(cat "$SYNC_URL_FILE")
-                        
-                        # 采用更稳妥的 init + remote add 方式
                         if [ ! -d "$SYNC_DIR/.git" ]; then
                             mkdir -p "$SYNC_DIR"
                             cd "$SYNC_DIR"
@@ -227,7 +227,6 @@ while true; do
                         else
                             cd "$SYNC_DIR"
                             git remote set-url origin "$REPO_URL"
-                            # 尝试拉取远端更新，如果远端是空的会报错，我们忽略它
                             git pull origin main --rebase >/dev/null 2>&1 || true
                         fi
 
@@ -237,22 +236,20 @@ while true; do
                         [ -f "$ST_CONFIG" ] && cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
                         
                         echo -e "*\n!data/\n!config.yaml\n!data/**" > "$SYNC_DIR/.gitignore"
-                        
+                        cd "$SYNC_DIR"
                         git add -A
                         if ! git diff-index --quiet HEAD --; then
                             git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
                         fi
                         
-                        # 强制推送
                         git push -u origin main && echo "✅ 数据已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     3)
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         REPO_URL=$(cat "$SYNC_URL_FILE")
-                        
                         if [ ! -d "$SYNC_DIR/.git" ]; then
-                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "❌ 克隆失败，云端仓库可能还是空的，请先尝试【上传数据】。"; read -n 1 -s -r -p ""; continue; }
+                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "❌ 克隆失败，云端仓库可能还是空的。"; read -n 1 -s -r -p ""; continue; }
                         else
                             cd "$SYNC_DIR"
                             git pull origin main --rebase || { echo "❌ 拉取失败，云端仓库可能没有数据。"; read -n 1 -s -r -p ""; continue; }
@@ -277,6 +274,79 @@ while true; do
                     0) break ;;
                 esac
             done
+            ;;
+        11)
+            clear
+            echo "======================================"
+            echo "      🔍 环境与版本状态诊断"
+            echo "======================================"
+            echo " [环境依赖检查]"
+            for pkg in git nodejs-lts nano esbuild termux-api; do
+                if dpkg -s "$pkg" >/dev/null 2>&1; then
+                    echo "  ✔ $pkg 已安装"
+                else
+                    echo "  ✘ $pkg 未安装 (建议选 1 安装)"
+                fi
+            done
+            echo "--------------------------------------"
+            echo " [SillyTavern 版本检查]"
+            if [ -d "$ST_DIR/.git" ]; then
+                cd "$ST_DIR"
+                LOCAL_COMMIT=$(git rev-parse --short HEAD)
+                LOCAL_DATE=$(git log -1 --format=%cd --date=format:'%Y-%m-%d %H:%M')
+                echo "  当前本地版本: $LOCAL_COMMIT ($LOCAL_DATE)"
+                echo "  正在从 GitHub 获取最新版本信息..."
+                if git fetch origin release >/dev/null 2>&1; then
+                    REMOTE_COMMIT=$(git rev-parse --short origin/release)
+                    REMOTE_DATE=$(git log -1 --format=%cd --date=format:'%Y-%m-%d %H:%M' origin/release)
+                    echo "  云端最新版本: $REMOTE_COMMIT ($REMOTE_DATE)"
+                    if [ "$LOCAL_COMMIT" == "$REMOTE_COMMIT" ]; then
+                        echo "  ✅ 状态: 已是最新版！"
+                    else
+                        BEHIND_COUNT=$(git rev-list --count HEAD..origin/release)
+                        echo "  ⚠️ 状态: 有新版本可用！(落后 $BEHIND_COUNT 个提交)"
+                        echo "      建议回到主菜单选择 6 进行更新。"
+                    fi
+                else
+                    echo "  ❌ 无法连接 GitHub 获取最新版本 (可能是网络问题)。"
+                fi
+            else
+                echo "  ❌ 未检测到 SillyTavern 本体，或该目录不是 Git 仓库。"
+            fi
+            echo "======================================"
+            read -n 1 -s -r -p "诊断完毕，按任意键返回主菜单..."
+            ;;
+        12)
+            # ----------------- 更新管理面板自身 -----------------
+            clear
+            echo "======================================"
+            echo "      🔄 更新管理面板 (自身)"
+            echo "======================================"
+            if [ -d "$PANEL_DIR/.git" ]; then
+                cd "$PANEL_DIR"
+                echo "正在检查远程更新..."
+                
+                # 设置网络代理 (可选，如果你国内需要的话可以保留这部分判断)
+                if [ "$NETWORK_MODE" = "cn" ]; then
+                    ORIGIN_URL=$(git remote get-url origin)
+                    git remote set-url origin https://ghproxy.net/$ORIGIN_URL
+                    git fetch --all
+                    git reset --hard origin/main
+                    git remote set-url origin $ORIGIN_URL
+                else
+                    git fetch --all
+                    git reset --hard origin/main
+                fi
+                
+                chmod +x "$PANEL_DIR/st-panel.sh"
+                echo "✅ 面板更新成功！正在自动重启..."
+                sleep 2
+                # 重新执行当前脚本
+                exec "$0" "$@"
+            else
+                echo "❌ 错误：当前目录不是 Git 仓库，无法自动更新。"
+                read -n 1 -s -r -p "按任意键返回..."
+            fi
             ;;
         0)
             exit 0
