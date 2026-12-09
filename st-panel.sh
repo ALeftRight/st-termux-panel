@@ -240,7 +240,7 @@ while true; do
                         # 清理旧的同步文件
                         rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml" "$SYNC_DIR/secrets.json" "$SYNC_DIR/public"
                         
-                        # 1. 复制核心数据 (包含 config.yaml)
+                        # 复制核心数据
                         cp -r "$ST_DIR/data" "$SYNC_DIR/data"
                         if [ -f "$ST_CONFIG" ]; then 
                             cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
@@ -248,25 +248,25 @@ while true; do
                         fi
                         [ -f "$ST_DIR/secrets.json" ] && cp "$ST_DIR/secrets.json" "$SYNC_DIR/secrets.json"
                         
-                        # 2. 复制第三方扩展 (如果在 public 目录下)
+                        # 复制第三方扩展
                         if [ -d "$ST_DIR/public/scripts/extensions/third-party" ]; then
                             mkdir -p "$SYNC_DIR/public/scripts/extensions/third-party"
                             cp -r "$ST_DIR/public/scripts/extensions/third-party/." "$SYNC_DIR/public/scripts/extensions/third-party/"
                         fi
 
-                        # 3. 生成严格的 .gitignore (排除庞大的 node_modules)
+                        # ⚠️ 核心修复：干掉扩展里自带的 .git，防止变成子模块报错
+                        find "$SYNC_DIR" -type d -name ".git" -exec rm -rf {} + 2>/dev/null
+
+                        # 生成严格的 .gitignore
                         echo -e "*\n!data/\n!data/**\n!config.yaml\n!secrets.json\n!public/\n!public/scripts/\n!public/scripts/extensions/\n!public/scripts/extensions/third-party/\n!public/scripts/extensions/third-party/**\nnode_modules/" > "$SYNC_DIR/.gitignore"
                         
                         cd "$SYNC_DIR"
                         
-                        # 4. 强制添加核心数据，防止被全局忽略
-                        git add -f data config.yaml secrets.json 2>/dev/null
-                        if [ -d "public" ]; then
-                            git add -f public/scripts/extensions/third-party 2>/dev/null
-                        fi
+                        # ⚠️ 核心修复：全量添加，无视报错，让 .gitignore 去过滤
+                        git add -A -f . 2>/dev/null
                         
                         if ! git diff-index --quiet HEAD --; then
-                            git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
+                            git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')" || echo "没有新的更改需要提交"
                         fi
                         
                         git push -u origin main && echo "✅ 数据及配置已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
