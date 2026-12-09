@@ -206,7 +206,12 @@ while true; do
                         read -p "输入仓库 URL (如 https://github.com/用户名/仓库名.git): " repo_url
                         if [ -n "$repo_url" ]; then
                             echo "$repo_url" > "$SYNC_URL_FILE"
-                            echo "绑定成功！首次上传可能需要输入账号和 Token。"
+                            # ==========================================
+                            # 核心改进：开启 Git 凭据永久存储，告别重复输入
+                            git config --global credential.helper store
+                            # ==========================================
+                            echo "✅ 绑定成功！"
+                            echo "💡 提示：首次上传时请输入 GitHub 用户名和 Token，之后系统会自动记住，无需再次输入。"
                         fi
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
