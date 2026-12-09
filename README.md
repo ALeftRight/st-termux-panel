@@ -1,3 +1,10 @@
+# 📱 SillyTavern Termux 管理面板
+
+![Platform](https://img.shields.io/badge/Platform-Termux-blue)
+![Language](https://img.shields.io/badge/Language-Bash-green)
+![License](https://img.shields.io/badge/License-MIT-orange)
+
+一个专为 Android Termux 打造的 SillyTavern 一键管理面板。支持环境安装、启停重启、配置文件修改、局域网管理、Git 云同步与自动更新。
 # 📱 SillyTavern Termux 一键管理面板部署教程
 
 本教程将指导你如何在 Android 手机的 Termux 环境中，一键部署并使用由 [ALeftRight](https://github.com/ALeftRight) 开发的 SillyTavern 管理面板（实则是deepseek）。
