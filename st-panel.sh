@@ -254,15 +254,20 @@ while true; do
                             cp -r "$ST_DIR/public/scripts/extensions/third-party/." "$SYNC_DIR/public/scripts/extensions/third-party/"
                         fi
 
-                        # ⚠️ 核心修复：干掉扩展里自带的 .git，防止变成子模块报错
-                        find "$SYNC_DIR" -type d -name ".git" -exec rm -rf {} + 2>/dev/null
+                        # ⚠️ 核心修复：只清理 data 和 public 目录下的 .git，保留同步目录本身的 .git
+                        if [ -d "$SYNC_DIR/data" ]; then
+                            find "$SYNC_DIR/data" -type d -name ".git" -exec rm -rf {} + 2>/dev/null
+                        fi
+                        if [ -d "$SYNC_DIR/public" ]; then
+                            find "$SYNC_DIR/public" -type d -name ".git" -exec rm -rf {} + 2>/dev/null
+                        fi
 
                         # 生成严格的 .gitignore
                         echo -e "*\n!data/\n!data/**\n!config.yaml\n!secrets.json\n!public/\n!public/scripts/\n!public/scripts/extensions/\n!public/scripts/extensions/third-party/\n!public/scripts/extensions/third-party/**\nnode_modules/" > "$SYNC_DIR/.gitignore"
                         
                         cd "$SYNC_DIR"
                         
-                        # ⚠️ 核心修复：全量添加，无视报错，让 .gitignore 去过滤
+                        # 全量添加
                         git add -A -f . 2>/dev/null
                         
                         if ! git diff-index --quiet HEAD --; then
