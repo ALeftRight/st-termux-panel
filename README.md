@@ -156,5 +156,5 @@ source ~/.bashrc
 5. 刷新你的 GitHub 仓库主页，一份极其专业的开源项目门面就诞生了！
 
 （AI太好用了你们知道吗）<img width="131" height="131" alt="image" src="https://github.com/user-attachments/assets/e347335d-5727-4cce-901f-d01548c86855" />
-<img width="725" height="63" alt="image" src="https://github.com/user-attachments/assets/b758a419-2599-4ae6-9210-74f6d4f9d422" />
+<img width="776" height="230" alt="image" src="https://github.com/user-attachments/assets/82713fdb-67ea-44d6-b533-8d2a7406b20f" />
 
