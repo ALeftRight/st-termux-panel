@@ -218,6 +218,7 @@ while true; do
                         git config --global user.email "termux-bot@localhost" >/dev/null 2>&1
                         
                         REPO_URL=$(cat "$SYNC_URL_FILE")
+                        
                         if [ ! -d "$SYNC_DIR/.git" ]; then
                             mkdir -p "$SYNC_DIR"
                             cd "$SYNC_DIR"
@@ -231,23 +232,42 @@ while true; do
                         fi
 
                         echo "正在准备同步数据..."
-                        rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml"
+                        # 清理旧的同步文件
+                        rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml" "$SYNC_DIR/secrets.json" "$SYNC_DIR/public"
+                        
+                        # 1. 复制核心数据
                         cp -r "$ST_DIR/data" "$SYNC_DIR/data"
                         [ -f "$ST_CONFIG" ] && cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
+                        [ -f "$ST_DIR/secrets.json" ] && cp "$ST_DIR/secrets.json" "$SYNC_DIR/secrets.json"
                         
-                        echo -e "*\n!data/\n!config.yaml\n!data/**" > "$SYNC_DIR/.gitignore"
+                        # 2. 复制第三方扩展 (如果在 public 目录下)
+                        if [ -d "$ST_DIR/public/scripts/extensions/third-party" ]; then
+                            mkdir -p "$SYNC_DIR/public/scripts/extensions/third-party"
+                            cp -r "$ST_DIR/public/scripts/extensions/third-party/." "$SYNC_DIR/public/scripts/extensions/third-party/"
+                        fi
+
+                        # 3. 生成严格的 .gitignore (排除庞大的 node_modules)
+                        echo -e "*\n!data/\n!data/**\n!config.yaml\n!secrets.json\n!public/\n!public/scripts/\n!public/scripts/extensions/\n!public/scripts/extensions/third-party/\n!public/scripts/extensions/third-party/**\nnode_modules/" > "$SYNC_DIR/.gitignore"
+                        
                         cd "$SYNC_DIR"
-                        git add -A
+                        
+                        # 4. 强制添加核心数据，防止被全局忽略
+                        git add -f data config.yaml secrets.json 2>/dev/null
+                        if [ -d "public" ]; then
+                            git add -f public/scripts/extensions/third-party 2>/dev/null
+                        fi
+                        
                         if ! git diff-index --quiet HEAD --; then
                             git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
                         fi
                         
-                        git push -u origin main && echo "✅ 数据已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
+                        git push -u origin main && echo "✅ 数据及扩展已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     3)
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         REPO_URL=$(cat "$SYNC_URL_FILE")
+                        
                         if [ ! -d "$SYNC_DIR/.git" ]; then
                             git clone "$REPO_URL" "$SYNC_DIR" || { echo "❌ 克隆失败，云端仓库可能还是空的。"; read -n 1 -s -r -p ""; continue; }
                         else
@@ -256,13 +276,23 @@ while true; do
                         fi
                         
                         if [ -d "$SYNC_DIR/data" ]; then
-                            read -p "⚠️ 警告：这会覆盖手机上当前的所有聊天和角色卡！输入 yes 确认: " confirm
+                            read -p "⚠️ 警告：这会覆盖手机上当前的所有聊天、角色卡和扩展！输入 yes 确认: " confirm
                             if [ "$confirm" = "yes" ]; then
                                 pkill -f "node.*server.js" 2>/dev/null
+                                
+                                # 1. 恢复核心数据
                                 rm -rf "$ST_DIR/data"
                                 cp -r "$SYNC_DIR/data" "$ST_DIR/data"
                                 [ -f "$SYNC_DIR/config.yaml" ] && cp "$SYNC_DIR/config.yaml" "$ST_CONFIG"
-                                echo "✅ 恢复完成！请重新启动酒馆。"
+                                [ -f "$SYNC_DIR/secrets.json" ] && cp "$SYNC_DIR/secrets.json" "$ST_DIR/secrets.json"
+                                
+                                # 2. 恢复第三方扩展
+                                if [ -d "$SYNC_DIR/public/scripts/extensions/third-party" ]; then
+                                    mkdir -p "$ST_DIR/public/scripts/extensions/third-party"
+                                    cp -r "$SYNC_DIR/public/scripts/extensions/third-party/." "$ST_DIR/public/scripts/extensions/third-party/"
+                                fi
+                                
+                                echo "✅ 恢复完成！如果扩展没有显示，请检查该扩展是否需要重新执行 npm install。"
                             else
                                 echo "操作已取消。"
                             fi
