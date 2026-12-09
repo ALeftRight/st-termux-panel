@@ -240,9 +240,12 @@ while true; do
                         # 清理旧的同步文件
                         rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml" "$SYNC_DIR/secrets.json" "$SYNC_DIR/public"
                         
-                        # 1. 复制核心数据
+                        # 1. 复制核心数据 (包含 config.yaml)
                         cp -r "$ST_DIR/data" "$SYNC_DIR/data"
-                        [ -f "$ST_CONFIG" ] && cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
+                        if [ -f "$ST_CONFIG" ]; then 
+                            cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
+                            echo "==> 已打包 config.yaml"
+                        fi
                         [ -f "$ST_DIR/secrets.json" ] && cp "$ST_DIR/secrets.json" "$SYNC_DIR/secrets.json"
                         
                         # 2. 复制第三方扩展 (如果在 public 目录下)
@@ -266,7 +269,7 @@ while true; do
                             git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
                         fi
                         
-                        git push -u origin main && echo "✅ 数据及扩展已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
+                        git push -u origin main && echo "✅ 数据及配置已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     3)
@@ -281,14 +284,13 @@ while true; do
                         fi
                         
                         if [ -d "$SYNC_DIR/data" ]; then
-                            read -p "⚠️ 警告：这会覆盖手机上当前的所有聊天、角色卡和扩展！输入 yes 确认: " confirm
+                            read -p "⚠️ 警告：这会覆盖手机上当前的聊天记录、角色卡和扩展！输入 yes 继续: " confirm
                             if [ "$confirm" = "yes" ]; then
                                 pkill -f "node.*server.js" 2>/dev/null
                                 
                                 # 1. 恢复核心数据
                                 rm -rf "$ST_DIR/data"
                                 cp -r "$SYNC_DIR/data" "$ST_DIR/data"
-                                [ -f "$SYNC_DIR/config.yaml" ] && cp "$SYNC_DIR/config.yaml" "$ST_CONFIG"
                                 [ -f "$SYNC_DIR/secrets.json" ] && cp "$SYNC_DIR/secrets.json" "$ST_DIR/secrets.json"
                                 
                                 # 2. 恢复第三方扩展
@@ -297,7 +299,25 @@ while true; do
                                     cp -r "$SYNC_DIR/public/scripts/extensions/third-party/." "$ST_DIR/public/scripts/extensions/third-party/"
                                 fi
                                 
-                                echo "✅ 恢复完成！如果扩展没有显示，请检查该扩展是否需要重新执行 npm install。"
+                                # ================= 新增：询问是否覆盖 config.yaml =================
+                                if [ -f "$SYNC_DIR/config.yaml" ]; then
+                                    echo ""
+                                    echo "======================================"
+                                    echo " 检测到云端备份了 config.yaml"
+                                    echo " (包含 API 设置、局域网白名单、端口等)"
+                                    echo " 是否覆盖当前设备的配置文件？"
+                                    echo "======================================"
+                                    read -p " 输入 y 覆盖 / 直接回车跳过: " conf_choice
+                                    if [[ "$conf_choice" == "y" || "$conf_choice" == "Y" ]]; then
+                                        cp "$SYNC_DIR/config.yaml" "$ST_CONFIG"
+                                        echo "✅ 已覆盖 config.yaml"
+                                    else
+                                        echo "⏭️ 已保留当前设备的 config.yaml"
+                                    fi
+                                fi
+                                # ================================================================
+                                
+                                echo "🎉 恢复完成！请重新启动酒馆。"
                             else
                                 echo "操作已取消。"
                             fi
