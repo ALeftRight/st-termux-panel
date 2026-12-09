@@ -212,34 +212,39 @@ while true; do
                         if [ ! -f "$SYNC_URL_FILE" ]; then echo "请先绑定仓库！"; sleep 1; continue; fi
                         if [ ! -d "$ST_DIR/data" ]; then echo "找不到酒馆数据！"; sleep 1; continue; fi
                         
-                        REPO_URL=$(cat "$SYNC_URL_FILE")
-                        echo "正在准备同步环境..."
-                        
-                        if [ ! -d "$SYNC_DIR" ]; then
-                            echo "正在克隆云端仓库..."
-                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "克隆失败，请检查网络或Token。"; read -n 1 -s -r -p ""; continue; }
-                        else
-                            cd "$SYNC_DIR" && git pull || { echo "拉取失败，请检查网络。"; read -n 1 -s -r -p ""; continue; }
-                        fi
+                        # === 核心修复：自动配置 Git 全局身份 ===
+                        git config --global user.name "Termux ST Bot" >/dev/null 2>&1
+                        git config --global user.email "termux-bot@localhost" >/dev/null 2>&1
+                        # =======================================
 
-                        echo "正在复制数据到同步目录..."
+                        REPO_URL=$(cat "$SYNC_URL_FILE")
+                        if [ ! -d "$SYNC_DIR" ]; then
+                            git clone "$REPO_URL" "$SYNC_DIR" || { echo "克隆失败。"; read -n 1 -s -r -p ""; continue; }
+                        else
+                            cd "$SYNC_DIR" && git pull || { echo "拉取失败。"; read -n 1 -s -r -p ""; continue; }
+                        fi
+                        
                         rm -rf "$SYNC_DIR/data" "$SYNC_DIR/config.yaml"
                         cp -r "$ST_DIR/data" "$SYNC_DIR/data"
                         [ -f "$ST_CONFIG" ] && cp "$ST_CONFIG" "$SYNC_DIR/config.yaml"
-
-                        # 自动创建 .gitignore
-                        echo -e "*\n!data/\n!config.yaml\n!data/**" > "$SYNC_DIR/.gitignore"
-
-                        cd "$SYNC_DIR"
-                        git add -A
-                        git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
-                        git push
                         
-                        if [ $? -eq 0 ]; then
-                            echo "✅ 数据已成功上传至云端！"
+                        # 强制生成 .gitignore
+                        echo -e "*\n!data/\n!config.yaml\n!data/**" > "$SYNC_DIR/.gitignore"
+                        
+                        cd "$SYNC_DIR"
+                        # 确保在 main 分支
+                        git checkout -B main >/dev/null 2>&1
+                        git add -A
+                        
+                        # 只有当有改动时才提交
+                        if ! git diff-index --quiet HEAD --; then
+                            git commit -m "Auto Backup: $(date '+%Y-%m-%d %H:%M:%S')"
                         else
-                            echo "❌ 上传失败，请检查 Token 权限。"
+                            echo "没有新的数据更改需要备份。"
                         fi
+                        
+                        # 强制推送到 main 分支
+                        git push -u origin main && echo "✅ 数据已成功上传至云端！" || echo "❌ 上传失败，请检查 Token 或网络。"
                         read -n 1 -s -r -p "按任意键返回..."
                         ;;
                     3)
