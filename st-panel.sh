@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # ===================================================
-# SillyTavern Termux 管理面板 (Tailscale 集成版 v4.0)
+# SillyTavern Termux 管理面板 (v5.0 白名单优化版)
 # ===================================================
 
 ST_DIR="$HOME/SillyTavern"
@@ -8,10 +8,6 @@ ST_CONFIG="$ST_DIR/config.yaml"
 SYNC_DIR="$HOME/.st_git_sync"
 SYNC_URL_FILE="$HOME/.st_sync_url"
 PANEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# Tailscale 配置文件路径
-TS_DIR="$HOME/.tailscale"
-TS_SOCK="$TS_DIR/tailscaled.sock"
 
 NETWORK_MODE="overseas"
 
@@ -29,32 +25,10 @@ get_config_status() {
     [ -z "$LISTEN" ] && LISTEN="false"
 }
 
-# 检查 Tailscale 状态的辅助函数
-get_ts_status() {
-    if ! command -v tailscaled >/dev/null 2>&1; then
-        TS_STATUS="[ 未安装 ]"
-        TS_IP=""
-        return
-    fi
-    
-    if pgrep -f "tailscaled.*userspace-networking" > /dev/null 2>&1; then
-        TS_IP=$(tailscale --socket="$TS_SOCK" ip -4 2>/dev/null)
-        if [ -n "$TS_IP" ]; then
-            TS_STATUS="[ 运行中 ]"
-        else
-            TS_STATUS="[ 未登录/连接中 ]"
-        fi
-    else
-        TS_STATUS="[ 已停止 ]"
-        TS_IP=""
-    fi
-}
-
 # ----------------- 主循环 -----------------
 while true; do
     clear
     get_config_status
-    get_ts_status
 
     echo "======================================"
     echo "      SillyTavern Termux 管理面板"
@@ -72,7 +46,6 @@ while true; do
     else
         echo " 云同步: [ 未绑定 ]"
     fi
-    echo " 穿透状态: $TS_STATUS $([ -n "$TS_IP" ] && echo "| IP: $TS_IP")"
     echo "--------------------------------------"
     echo " 1. 安装环境依赖 (含 termux-api)"
     echo " 2. 安装 SillyTavern 本体"
@@ -86,10 +59,9 @@ while true; do
     echo " 10. ☁️ Git 云同步 (备份/恢复数据)"
     echo " 11. 🔍 检查环境与版本状态"
     echo " 12. 🔄 更新管理面板 (自身)"
-    echo " 13. 🌐 Tailscale 穿透 (远程访问)"
     echo " 0. 退出面板"
     echo "======================================"
-    read -p " 请输入选项 [0-13]: " choice
+    read -p " 请输入选项 [0-12]: " choice
 
     case $choice in
         1)
@@ -181,23 +153,80 @@ while true; do
                 echo " 1. 使用 nano 手动编辑 (高级)"
                 echo " 2. 切换 自动打开浏览器"
                 echo " 3. 切换 局域网访问"
+                echo " 4. ➕ 一键添加 IP 到白名单"
+                echo " 5. 🟢 彻底关闭白名单 (任何人可连)"
                 echo " 0. 返回主菜单"
                 echo "======================================"
-                read -p " 请输入选项 [0-3]: " config_choice
+                read -p " 请输入选项 [0-5]: " config_choice
+                
+                # 防呆：如果配置不存在，尝试从默认目录复制
                 if [ ! -f "$ST_CONFIG" ]; then
                     [ -f "$ST_DIR/default/config.yaml" ] && cp "$ST_DIR/default/config.yaml" "$ST_CONFIG" || { echo "错误：找不到配置"; read -n 1 -s -r -p ""; break; }
                 fi
+
                 case $config_choice in
-                    1) nano "$ST_CONFIG" ;;
+                    1) 
+                        nano "$ST_CONFIG" 
+                        ;;
                     2)
-                        if [ "$BROWSER_RUN" = "true" ]; then sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: false/ }' "$ST_CONFIG"
-                        else sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: true/ }' "$ST_CONFIG"; fi
-                        sleep 1 ;;
+                        if [ "$BROWSER_RUN" = "true" ]; then 
+                            sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: false/ }' "$ST_CONFIG"
+                            echo "已关闭自动打开浏览器。"
+                        else 
+                            sed -i '/^browserLaunch:/,/^[a-zA-Z]/ { s/^\([[:space:]]*\)enabled:.*/\1enabled: true/ }' "$ST_CONFIG"
+                            echo "已开启自动打开浏览器。"
+                        fi
+                        sleep 1 
+                        ;;
                     3)
-                        if [ "$LISTEN" = "true" ]; then sed -i 's/^[[:space:]]*listen:.*/listen: false/' "$ST_CONFIG"
-                        else sed -i 's/^[[:space:]]*listen:.*/listen: true/' "$ST_CONFIG"; sed -i 's/^[[:space:]]*ipv4:.*/  ipv4: 0.0.0.0/' "$ST_CONFIG"; fi
-                        sleep 1 ;;
+                        if [ "$LISTEN" = "true" ]; then 
+                            sed -i 's/^[[:space:]]*listen:.*/listen: false/' "$ST_CONFIG"
+                            echo "已关闭局域网访问。"
+                        else 
+                            sed -i 's/^[[:space:]]*listen:.*/listen: true/' "$ST_CONFIG"
+                            sed -i 's/^[[:space:]]*ipv4:.*/  ipv4: 0.0.0.0/' "$ST_CONFIG"
+                            echo "已开启局域网访问 (监听 0.0.0.0)。"
+                        fi
+                        sleep 1 
+                        ;;
+                    4)
+                        echo "======================================"
+                        echo "  提示：你的设备访问被拒绝时，"
+                        echo "  请查看报错页面上显示的 'Connection from x.x.x.x'"
+                        echo "======================================"
+                        read -p " 请输入要放行的 IP (如 192.168.1.100): " new_ip
+                        if [ -n "$new_ip" ]; then
+                            # 强制开启白名单模式
+                            sed -i 's/^[[:space:]]*whitelistMode:.*/whitelistMode: true/' "$ST_CONFIG"
+                            
+                            # 检查是否包含 whitelist: 字段
+                            if grep -q "^[[:space:]]*whitelist:" "$ST_CONFIG"; then
+                                # 如果为空数组，替换为多行格式
+                                sed -i 's/^[[:space:]]*whitelist: \[\]/whitelist:/' "$ST_CONFIG"
+                                # 在 whitelist: 下面插入新行
+                                sed -i "/^[[:space:]]*whitelist:/a \  - $new_ip" "$ST_CONFIG"
+                            else
+                                # 如果连这个字段都没有，直接追加到文件末尾
+                                echo -e "\nwhitelist:\n  - $new_ip" >> "$ST_CONFIG"
+                            fi
+                            echo "✅ 已将 $new_ip 添加到白名单，并启用了白名单模式。"
+                            echo "建议重启酒馆生效。"
+                        else
+                            echo "❌ 未输入有效 IP。"
+                        fi
+                        read -n 1 -s -r -p "按任意键返回..."
+                        ;;
+                    5)
+                        read -p "⚠️ 这会允许任何人访问你的酒馆。确定吗？(y/n): " confirm
+                        if [[ "$confirm" == "y" || "$confirm" == "Y" ]]; then
+                            sed -i 's/^[[:space:]]*whitelistMode:.*/whitelistMode: false/' "$ST_CONFIG"
+                            echo "✅ 已关闭白名单模式。"
+                            echo "建议重启酒馆生效。"
+                        fi
+                        sleep 1
+                        ;;
                     0) break ;;
+                    *) echo "无效选项。"; sleep 1 ;;
                 esac
             done
             ;;
@@ -273,7 +302,6 @@ while true; do
                             cp -r "$ST_DIR/public/scripts/extensions/third-party/." "$SYNC_DIR/public/scripts/extensions/third-party/"
                         fi
 
-                        # 精准清理扩展的 .git
                         if [ -d "$SYNC_DIR/data" ]; then find "$SYNC_DIR/data" -type d -name ".git" -exec rm -rf {} + 2>/dev/null; fi
                         if [ -d "$SYNC_DIR/public" ]; then find "$SYNC_DIR/public" -type d -name ".git" -exec rm -rf {} + 2>/dev/null; fi
 
@@ -329,7 +357,6 @@ while true; do
                                         echo "⏭️ 已保留当前设备的 config.yaml"
                                     fi
                                 fi
-                                
                                 echo "🎉 恢复完成！请重新启动酒馆。"
                             else
                                 echo "操作已取消。"
@@ -409,61 +436,6 @@ while true; do
                 echo "❌ 错误：当前目录不是 Git 仓库，无法自动更新。"
                 read -n 1 -s -r -p "按任意键返回..."
             fi
-            ;;
-        13)
-            # ----------------- Tailscale 穿透子菜单 -----------------
-            while true; do
-                clear
-                get_ts_status
-                echo "======================================"
-                echo "      🌐 Tailscale 穿透管理"
-                echo "======================================"
-                echo " 当前状态: $TS_STATUS"
-                if [ -n "$TS_IP" ]; then
-                    echo " 穿透 IP  : $TS_IP"
-                    echo " 访问地址 : http://$TS_IP:8000"
-                fi
-                echo "--------------------------------------"
-                echo " 1. 启动并连接 Tailscale"
-                echo " 2. 断开并停止 Tailscale"
-                echo " 0. 返回主菜单"
-                echo "======================================"
-                read -p " 请输入选项 [0-2]: " ts_choice
-
-                case $ts_choice in
-                    1)
-                        if ! command -v tailscaled >/dev/null 2>&1; then
-                            echo "❌ 未检测到 Tailscale 环境。"
-                            echo "请先运行以下命令安装："
-                            echo "curl -fsSL https://raw.githubusercontent.com/bropines/tailscale-termux-cli/main/remote-install.sh | bash"
-                            read -n 1 -s -r -p "按任意键返回..."
-                            continue
-                        fi
-                        
-                        echo "正在启动 Tailscale 服务..."
-                        mkdir -p "$TS_DIR"
-                        # 检查是否已经运行，没运行才启动
-                        if ! pgrep -f "tailscaled.*userspace-networking" > /dev/null 2>&1; then
-                            nohup tailscaled --tun=userspace-networking --statedir="$TS_DIR" --socket="$TS_SOCK" > "$TS_DIR/tailscaled.log" 2>&1 &
-                            sleep 2
-                        fi
-                        
-                        echo "正在连接至 Tailscale 网络..."
-                        tailscale --socket="$TS_SOCK" up
-                        echo "连接操作完成。"
-                        sleep 2
-                        ;;
-                    2)
-                        echo "正在停止 Tailscale..."
-                        tailscale --socket="$TS_SOCK" down 2>/dev/null
-                        pkill -f "tailscaled.*userspace-networking" 2>/dev/null
-                        echo "✅ 已断开连接并停止服务。"
-                        sleep 2
-                        ;;
-                    0) break ;;
-                    *) echo "无效选项。"; sleep 1 ;;
-                esac
-            done
             ;;
         0)
             exit 0
